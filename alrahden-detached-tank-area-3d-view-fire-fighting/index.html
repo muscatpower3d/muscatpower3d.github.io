@@ -58,7 +58,7 @@ button.on{background:var(--acc);color:#fff}
 <header class="strip"><div><h1 id="ttl">3D Model</h1><p id="sub">Tap a part for details</p></div><div class="co"><b>Muscat Power Solutions</b>Engineering &amp; Operations</div></header>
 <canvas id="c"></canvas>
 <div class="info" id="info"><b id="ib"></b><span id="is"></span></div>
-<nav class="tools"><button id="bHome">Fit</button><button id="bTop">Top</button><button id="bFront">Front</button><button id="bX">X-ray</button><button id="bSys">Show / hide &amp; section</button><button id="bRep" hidden>Check report</button></nav>
+<nav class="tools"><button id="bHome">Fit</button><button id="bTop">Top</button><button id="bFront">Front</button><button id="bX">X-ray</button><button id="bCol" hidden>Colour code</button><button id="bSys">Show / hide &amp; section</button><button id="bRep" hidden>Check report</button></nav>
 <section class="drawer" id="drawer"><h2><span>Show / hide</span><button id="bAll">All</button><button id="bClose">Close</button></h2><div class="cats" id="cats"></div>
 <div class="row"><span>Section height</span><input type="range" id="cut" min="0" max="1000" value="1000"><span id="cutv">off</span></div></section>
 <aside class="rep" id="rep"><header><h2>Check before issuing the QR</h2><span class="verdict" id="verdict"></span><div class="stats" id="stats"></div></header><ol id="issues"></ol>
@@ -68,18 +68,20 @@ button.on{background:var(--acc);color:#fff}
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 {
 const $=id=>document.getElementById(id);
 const canvas=$('c'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.localClippingEnabled=true;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.localClippingEnabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x1b1f24);
+const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
 const cam=new THREE.PerspectiveCamera(45,1,0.05,5000),ctl=new OrbitControls(cam,canvas);
 ctl.enableDamping=true;ctl.dampingFactor=0.12;ctl.screenSpacePanning=true;
-scene.add(new THREE.HemisphereLight(0xffffff,0x3a4048,1.7));const sun=new THREE.DirectionalLight(0xffffff,1.5);scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffffff,0x3a4048,0.6));const sun=new THREE.DirectionalLight(0xffffff,1.6);scene.add(sun);
 const grid=new THREE.GridHelper(1,1,0x3b434d,0x2a3038);scene.add(grid);
 const clip=new THREE.Plane(new THREE.Vector3(0,-1,0),1e6);
 const hiMat=new THREE.MeshBasicMaterial({color:0xff2d2d,depthTest:false,transparent:true,opacity:.9,side:THREE.DoubleSide});
-let model,box=new THREE.Box3(),labels=[],cats={},hi=[],xray=false,byId={};
+let model,box=new THREE.Box3(),labels=[],cats={},hi=[],xray=false,byId={},coded=false;const altMeshes=[];
 function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 function frame(dir,b){b=b||box;const s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
@@ -114,6 +116,7 @@ $('bHome').onclick=()=>frame();$('bTop').onclick=()=>frame(new THREE.Vector3(0.0
 $('bX').onclick=()=>model&&setX(!xray);$('bSys').onclick=()=>$('drawer').classList.add('open');$('bClose').onclick=()=>$('drawer').classList.remove('open');
 $('bAll').onclick=()=>{const any=Object.values(cats).some(c=>!c.cb.checked);Object.values(cats).forEach(c=>{c.cb.checked=any;c.meshes.forEach(m=>m.visible=any);});};
 $('bRep').onclick=()=>$('rep').classList.toggle('show');
+$('bCol').onclick=()=>{coded=!coded;$('bCol').classList.toggle('on',coded);altMeshes.forEach(o=>{const m=o.material;if(coded){m.color.setRGB(o.userData.alt[0]/255,o.userData.alt[1]/255,o.userData.alt[2]/255,THREE.SRGBColorSpace);m.metalness=0;m.roughness=0.6;}else{m.color.copy(m.userData.c0);m.metalness=m.userData.m0;m.roughness=m.userData.r0;}});};
 $('cut').oninput=e=>{const v=+e.target.value;if(v>=1000){clip.constant=1e6;$('cutv').textContent='off';}else{const y=box.min.y+(box.max.y-box.min.y)*v/1000;clip.constant=y;$('cutv').textContent=y.toFixed(1)+' m';}};
 async function getBytes(url,onp){const res=await fetch(url);if(!res.ok)throw new Error(url+' ('+res.status+')');const rd=res.body.getReader(),parts=[];let got=0;
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp&&onp(value.length);}
@@ -135,12 +138,12 @@ function showReport(R){$('bRep').hidden=false;$('rep').classList.add('show');
 loadData().then(buf=>new Promise((ok,bad)=>new GLTFLoader().parse(buf,'',ok,bad))).then(gltf=>{
   model=gltf.scene;const ex=model.userData||{};labels=ex.labels||[];
   $('ttl').textContent=ex.project||'3D Model';document.title=(ex.project||'3D')+' - 3D model';$('sub').textContent=(ex.view?ex.view+' · ':'')+'tap a part for details';
-  model.traverse(o=>{if(o.isMesh){const m=o.material;m.clippingPlanes=[clip];m.side=THREE.DoubleSide;m.userData.o=m.opacity;m.userData.t=m.transparent;
+  model.traverse(o=>{if(o.isMesh){if(o.userData.alt){o.material=o.material.clone();altMeshes.push(o);}const m=o.material;m.clippingPlanes=[clip];m.side=THREE.DoubleSide;m.userData.o=m.opacity;m.userData.t=m.transparent;m.userData.c0=m.color.clone();m.userData.m0=m.metalness;m.userData.r0=m.roughness;
     const k=o.userData.category||o.name||'Other';(cats[k]=cats[k]||{meshes:[],col:m.color.clone()}).meshes.push(o);
     (o.userData.e||[]).forEach(f=>{const id=(String(labels[f[2]]).match(/ID (\d+)/)||[])[1];if(id)(byId[id]=byId[id]||[]).push([o,f]);});}});
   scene.add(model);box.setFromObject(model);const s=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
   grid.scale.setScalar(Math.ceil(Math.max(s.x,s.z)*1.4));grid.position.set(c.x,box.min.y-0.01,c.z);
-  buildCats();frame();$('load').remove();if(window.MPS_REPORT)showReport(window.MPS_REPORT);
+  buildCats();frame();$('load').remove();if(altMeshes.length)$('bCol').hidden=false;if(window.MPS_REPORT)showReport(window.MPS_REPORT);
 }).catch(err=>{$('pt').textContent='Could not open the model: '+err.message;$('pb').style.background='#c33';});
 renderer.setAnimationLoop(()=>{ctl.update();renderer.render(scene,cam);});
 }
