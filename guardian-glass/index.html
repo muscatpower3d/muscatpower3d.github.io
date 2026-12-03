@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>3D Model</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: field tool, calm and exact. IDEA: the drawing's title strip on the phone, model under it.
+   PICTURE: live 3D model full screen. COLOUR/TYPE: graphite viewport, white strip, safety-orange accent; Space Grotesk + Inter.
+   LAYOUT: strip on top, model full bleed, tools at the thumb, drawers slide up. */
+:root{--bg:#1b1f24;--strip:#fff;--ink:#14171a;--mute:#5c6670;--acc:#e8590c;--chip:#f1f3f5;--err:#c92a2a;--warn:#e67700;--ok:#2b8a3e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+.strip{position:fixed;inset:0 0 auto 0;z-index:3;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--strip);border-bottom:3px solid var(--acc)}
+.strip h1{margin:0;font:600 19px/1.1 "Space Grotesk",sans-serif}
+.strip p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.strip .co{margin-left:auto;text-align:right;font-size:13px;color:var(--mute);line-height:1.25}
+.strip .co b{display:block;color:var(--ink)}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.tools{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;display:flex;gap:6px;padding:6px;background:var(--strip);border-radius:14px;box-shadow:0 6px 24px #0006;max-width:calc(100vw - 16px);overflow-x:auto}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--chip);border:0;border-radius:10px;min-height:44px;padding:0 14px;white-space:nowrap;cursor:pointer}
+button.on{background:var(--acc);color:#fff}
+.drawer{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--strip);border-radius:16px 16px 0 0;box-shadow:0 -8px 30px #0007;padding:14px 16px max(18px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s;max-height:62vh;overflow:auto}
+.drawer.open{transform:none}
+.drawer h2{margin:0 0 10px;font:600 17px "Space Grotesk",sans-serif;display:flex;align-items:center;gap:8px}
+.drawer h2 span{margin-right:auto}
+.cats{display:flex;flex-wrap:wrap;gap:8px}
+.cats label{display:flex;align-items:center;gap:8px;background:var(--chip);border-radius:10px;padding:0 12px;min-height:44px;font-size:14px}
+.cats input{width:18px;height:18px;accent-color:var(--acc)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.row{display:flex;align-items:center;gap:10px;margin:14px 0 4px;font-size:14px}
+.row input{flex:1;accent-color:var(--acc)}
+.info{position:fixed;left:12px;right:12px;top:76px;z-index:3;background:var(--strip);border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;box-shadow:0 6px 24px #0005;display:none;max-width:520px}
+.info.show{display:block}.info b{display:block;font:600 15px "Space Grotesk",sans-serif;margin-bottom:4px}.info span{display:block;font-size:13px;color:var(--mute)}
+.load{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:var(--bg);color:#e9edf1;text-align:center}
+.load .bar{width:min(260px,70vw);height:6px;background:#ffffff22;border-radius:3px;margin:14px auto 8px;overflow:hidden}.load .bar i{display:block;height:100%;width:0;background:var(--acc)}
+.load small{color:#9aa4ae}
+/* check report (preview only) */
+.rep{position:fixed;top:66px;right:0;bottom:0;width:min(420px,100vw);z-index:4;background:#fff;box-shadow:-8px 0 30px #0006;display:none;flex-direction:column}
+.rep.show{display:flex}
+.rep header{padding:14px 16px;border-bottom:1px solid #e3e6ea}
+.rep header h2{margin:0 0 6px;font:600 18px "Space Grotesk",sans-serif}
+.verdict{display:inline-block;padding:4px 10px;border-radius:6px;color:#fff;font-weight:600;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;font-size:12px;color:var(--mute)}
+.stats b{display:block;font:600 18px "Space Grotesk",sans-serif;color:var(--ink)}
+.rep ol{list-style:none;margin:0;padding:8px;overflow:auto;flex:1}
+.rep li{padding:9px 10px;border-radius:8px;cursor:pointer;border-left:4px solid #ccc;margin-bottom:6px;background:#f8f9fa;font-size:13px}
+.rep li.error{border-color:var(--err)}.rep li.warning{border-color:var(--warn)}.rep li.info{border-color:#868e96}
+.rep li b{display:block;font-size:13px}.rep li span{color:var(--mute)}
+.rep footer{padding:12px 16px;border-top:1px solid #e3e6ea;font-size:13px;color:var(--mute)}
+@media(max-width:600px){.strip .co{display:none}}
+</style>
+
+</head>
+<body>
+<div class="load" id="load"><div><div style="font:600 20px 'Space Grotesk',sans-serif">Loading 3D model</div><div class="bar"><i id="pb"></i></div><small id="pt">Starting…</small></div></div>
+<header class="strip"><div><h1 id="ttl">3D Model</h1><p id="sub">Tap a part for details</p></div><div class="co"><b>Muscat Power Solutions</b>Engineering &amp; Operations</div></header>
+<canvas id="c"></canvas>
+<div class="info" id="info"><b id="ib"></b><span id="is"></span></div>
+<nav class="tools"><button id="bHome">Fit</button><button id="bTop">Top</button><button id="bFront">Front</button><button id="bX">X-ray</button><button id="bCol" hidden>Colour code</button><button id="bSys">Show / hide &amp; section</button><button id="bRep" hidden>Check report</button></nav>
+<section class="drawer" id="drawer"><h2><span>Show / hide</span><button id="bAll">All</button><button id="bClose">Close</button></h2><div class="cats" id="cats"></div>
+<div class="row"><span>Section height</span><input type="range" id="cut" min="0" max="1000" value="1000"><span id="cutv">off</span></div></section>
+<aside class="rep" id="rep"><header><h2>Check before issuing the QR</h2><span class="verdict" id="verdict"></span><div class="stats" id="stats"></div></header><ol id="issues"></ol>
+<footer>Tap an item to zoom to it (shown in red). When everything looks right, run <b>2 - Publish &amp; QR</b> in Dynamo Player.</footer></aside>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const $=id=>document.getElementById(id);
+const canvas=$('c'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.localClippingEnabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x1b1f24);
+const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
+const cam=new THREE.PerspectiveCamera(45,1,0.05,5000),ctl=new OrbitControls(cam,canvas);
+ctl.enableDamping=true;ctl.dampingFactor=0.12;ctl.screenSpacePanning=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x3a4048,0.6));const sun=new THREE.DirectionalLight(0xffffff,1.6);scene.add(sun);
+const grid=new THREE.GridHelper(1,1,0x3b434d,0x2a3038);scene.add(grid);
+const clip=new THREE.Plane(new THREE.Vector3(0,-1,0),1e6);
+const hiMat=new THREE.MeshBasicMaterial({color:0xff2d2d,depthTest:false,transparent:true,opacity:.9,side:THREE.DoubleSide});
+let model,box=new THREE.Box3(),labels=[],cats={},hi=[],xray=false,byId={},coded=false;const altMeshes=[];
+function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+function frame(dir,b){b=b||box;const s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+  const r=Math.max(s.x,s.y,s.z)*0.5||1,d=r/Math.sin(cam.fov*Math.PI/360)*(cam.aspect<1?1.25/cam.aspect*0.8:1.05);
+  const v=(dir||new THREE.Vector3(1,0.8,1)).clone().normalize();cam.position.copy(c).addScaledVector(v,d);
+  cam.near=Math.max(d/500,0.01);cam.far=d*50;cam.updateProjectionMatrix();ctl.target.copy(c);ctl.update();
+  if(b===box)sun.position.copy(c).add(new THREE.Vector3(r,r*2,r*1.5));}
+function setX(on){xray=on;$('bX').classList.toggle('on',on);
+  model.traverse(o=>{if(o.isMesh&&!o.userData.hi){const m=o.material;m.transparent=on||m.userData.t;m.opacity=on?0.25:m.userData.o;m.depthWrite=!on&&!m.userData.t;m.needsUpdate=true;}});}
+function buildCats(){const host=$('cats');host.textContent='';
+  Object.keys(cats).sort().forEach(k=>{const L=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.checked=true;
+    const sw=document.createElement('span');sw.className='sw';sw.style.background='#'+cats[k].col.getHexString();
+    const t=document.createElement('span');t.textContent=k;cb.onchange=()=>{cats[k].meshes.forEach(m=>m.visible=cb.checked);clearHi();};
+    L.append(cb,sw,t);host.append(L);cats[k].cb=cb;});}
+function clearHi(){hi.forEach(h=>{h.parent.remove(h);h.geometry.dispose();});hi=[];$('info').classList.remove('show');}
+function highlight(o,f){const g=o.geometry,idx=g.index.array.subarray(f[0]*3,(f[0]+f[1])*3),ng=new THREE.BufferGeometry();
+  ng.setAttribute('position',g.attributes.position);ng.setIndex(new THREE.BufferAttribute(idx.slice(),1));
+  const h=new THREE.Mesh(ng,hiMat);h.renderOrder=9;h.userData.hi=1;o.add(h);hi.push(h);ng.computeBoundingBox();return ng.boundingBox;}
+function showInfo(lab){const parts=String(labels[lab]||'').split(' | ');$('ib').textContent=parts[1]||parts[0];$('is').textContent=parts.filter((_,i)=>i!==1).join(' · ');$('info').classList.add('show');}
+function selectId(id){clearHi();const hits=byId[id];if(!hits)return false;const bb=new THREE.Box3();
+  hits.forEach(([o,f])=>bb.union(highlight(o,f)));showInfo(hits[0][1][2]);frame(new THREE.Vector3(1,0.8,1),bb.expandByScalar(0.3));return true;}
+function pick(x,y){const r=canvas.getBoundingClientRect(),p=new THREE.Vector2((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(p,cam);
+  const hits=rc.intersectObject(model,true).filter(h=>h.object.visible&&!h.object.userData.hi&&(clip.constant>1e5||clip.distanceToPoint(h.point)>=0));
+  clearHi();if(!hits.length)return;const o=hits[0].object,e=o.userData.e||[],fi=hits[0].faceIndex;let lo=0,hI=e.length-1,f=null;
+  while(lo<=hI){const m=(lo+hI)>>1,[s,n]=e[m];if(fi<s)hI=m-1;else if(fi>=s+n)lo=m+1;else{f=e[m];break;}}
+  if(!f)return;const lab=f[2],id=(String(labels[lab]).match(/ID (\d+)/)||[])[1];
+  (byId[id]||[[o,f]]).forEach(([oo,ff])=>highlight(oo,ff));showInfo(lab);}
+let down=null;
+canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:Date.now()};});
+canvas.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<8&&Date.now()-down.t<400&&model)pick(e.clientX,e.clientY);down=null;});
+$('bHome').onclick=()=>frame();$('bTop').onclick=()=>frame(new THREE.Vector3(0.001,1,0.001));$('bFront').onclick=()=>frame(new THREE.Vector3(0,0.05,1));
+$('bX').onclick=()=>model&&setX(!xray);$('bSys').onclick=()=>$('drawer').classList.add('open');$('bClose').onclick=()=>$('drawer').classList.remove('open');
+$('bAll').onclick=()=>{const any=Object.values(cats).some(c=>!c.cb.checked);Object.values(cats).forEach(c=>{c.cb.checked=any;c.meshes.forEach(m=>m.visible=any);});};
+$('bRep').onclick=()=>$('rep').classList.toggle('show');
+$('bCol').onclick=()=>{coded=!coded;$('bCol').classList.toggle('on',coded);altMeshes.forEach(o=>{const m=o.material;if(coded){m.color.setRGB(o.userData.alt[0]/255,o.userData.alt[1]/255,o.userData.alt[2]/255,THREE.SRGBColorSpace);m.metalness=0;m.roughness=0.6;}else{m.color.copy(m.userData.c0);m.metalness=m.userData.m0;m.roughness=m.userData.r0;}});};
+$('cut').oninput=e=>{const v=+e.target.value;if(v>=1000){clip.constant=1e6;$('cutv').textContent='off';}else{const y=box.min.y+(box.max.y-box.min.y)*v/1000;clip.constant=y;$('cutv').textContent=y.toFixed(1)+' m';}};
+async function getBytes(url,onp){const res=await fetch(url);if(!res.ok)throw new Error(url+' ('+res.status+')');const rd=res.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp&&onp(value.length);}
+  const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length;}return buf;}
+async function loadData(){
+  if(window.MPS_EMBED){$('pt').textContent='Opening preview…';const bs=atob(window.MPS_EMBED),u=new Uint8Array(bs.length);for(let i=0;i<bs.length;i++)u[i]=bs.charCodeAt(i);return u.buffer;}
+  const meta=JSON.parse(new TextDecoder().decode(await getBytes('model.json?v='+Date.now())));let got=0;const bins=[];
+  for(let i=0;i<meta.parts;i++){bins.push(await getBytes('model.part'+i+'.bin?v='+meta.version,k=>{got+=k;$('pt').textContent=(got/1048576).toFixed(1)+' of '+(meta.bytes/1048576).toFixed(1)+' MB';$('pb').style.width=Math.min(100,got/meta.bytes*100)+'%';}));}
+  const all=new Uint8Array(meta.bytes);let o=0;for(const b of bins){all.set(b,o);o+=b.length;}return all.buffer;}
+function showReport(R){$('bRep').hidden=false;$('rep').classList.add('show');
+  const v=$('verdict');v.textContent=R.errors?R.errors+' problem(s) to fix':R.warnings?'Looks OK - review '+R.warnings+' warning(s)':'All checks passed';
+  v.style.background=R.errors?'var(--err)':R.warnings?'var(--warn)':'var(--ok)';
+  const st=[['Elements',R.elements_exported+' / '+R.elements_in_view],['Triangles',(R.triangles/1e6).toFixed(2)+' M'],['Size',R.size_mb+' MB']];
+  $('stats').innerHTML=st.map(()=>'<div><b></b><span></span></div>').join('');[...$('stats').children].forEach((d,i)=>{d.firstChild.textContent=st[i][1];d.lastChild.textContent=st[i][0];});
+  const ol=$('issues');ol.textContent='';
+  if(!R.issues.length){const li=document.createElement('li');li.className='info';li.textContent='No problems found. Rotate the model and check it visually, then publish.';ol.append(li);}
+  R.issues.forEach(it=>{const li=document.createElement('li');li.className=it.level;const b=document.createElement('b');b.textContent=it.label;const s=document.createElement('span');s.textContent=it.problem;li.append(b,s);
+    li.onclick=()=>{if(!selectId(String(it.id)))frame();};ol.append(li);});}
+loadData().then(buf=>new Promise((ok,bad)=>new GLTFLoader().parse(buf,'',ok,bad))).then(gltf=>{
+  model=gltf.scene;const ex=model.userData||{};labels=ex.labels||[];
+  $('ttl').textContent=ex.project||'3D Model';document.title=(ex.project||'3D')+' - 3D model';$('sub').textContent=(ex.view?ex.view+' · ':'')+'tap a part for details';
+  model.traverse(o=>{if(o.isMesh){if(o.userData.alt){o.material=o.material.clone();altMeshes.push(o);}const m=o.material;m.clippingPlanes=[clip];m.side=THREE.DoubleSide;m.userData.o=m.opacity;m.userData.t=m.transparent;m.userData.c0=m.color.clone();m.userData.m0=m.metalness;m.userData.r0=m.roughness;
+    const k=o.userData.category||o.name||'Other';(cats[k]=cats[k]||{meshes:[],col:m.color.clone()}).meshes.push(o);
+    (o.userData.e||[]).forEach(f=>{const id=(String(labels[f[2]]).match(/ID (\d+)/)||[])[1];if(id)(byId[id]=byId[id]||[]).push([o,f]);});}});
+  scene.add(model);box.setFromObject(model);const s=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
+  grid.scale.setScalar(Math.ceil(Math.max(s.x,s.z)*1.4));grid.position.set(c.x,box.min.y-0.01,c.z);
+  buildCats();frame();$('load').remove();if(altMeshes.length)$('bCol').hidden=false;if(window.MPS_REPORT)showReport(window.MPS_REPORT);
+}).catch(err=>{$('pt').textContent='Could not open the model: '+err.message;$('pb').style.background='#c33';});
+renderer.setAnimationLoop(()=>{ctl.update();renderer.render(scene,cam);});
+}
+</script>
+</body>
+</html>
